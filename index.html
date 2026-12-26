@@ -104,6 +104,9 @@ input,select{font:inherit;font-size:13px;padding:6px 7px;border:1px solid var(--
 .tag.t .tbl .cp{color:#f00}
 .tag.t .tbl .sp{grid-column:1/-1;height:2mm}
 .tag .md .i{white-space:nowrap}
+.tag.u .row{grid-template-columns:62mm 1fr;align-self:stretch;font-size:26pt;text-align:left}
+.tag.c.u{min-height:150mm}.tag.c.u .pr{justify-content:space-evenly}
+.tag.u .md .s2{font-size:14pt;line-height:1.25;margin-top:1mm;white-space:normal;overflow-wrap:anywhere}.tag.u .md .s2.nt{font-weight:bold}
 .tag .md .m,.tag .md .s{white-space:normal;overflow-wrap:anywhere}
 .tag .hd .bt{white-space:nowrap}
 /* former price (REG SRP) */
@@ -129,7 +132,7 @@ input,select{font:inherit;font-size:13px;padding:6px 7px;border:1px solid var(--
  <div class="side">
   <div><h1>Price Tag Generator</h1>
   <p class="hint">A4 landscape, two tags per sheet. Verdana. Edit the fields and the sheet updates. Press Print and choose "Save as PDF" or your printer. Set margins to None and scale to 100%.</p></div>
-  <div class="bar"><button id="dl">Download all (PDF)</button><button class="ghost" id="print">Print</button><button class="ghost" id="add">Add installment tag</button><button class="ghost" id="addr">Add installment tag with former price</button><button class="ghost" id="adds">Add straight monthly tag</button><button class="ghost" id="adda">Add aircon tag</button><button class="ghost" id="addc">Add cash-only tag</button><button class="ghost" id="addt">Add TCL multi-price tag</button></div>
+  <div class="bar"><button id="dl">Download all (PDF)</button><button class="ghost" id="print">Print</button><button class="ghost" id="add">Add installment tag</button><button class="ghost" id="addu">Add tag with description</button><button class="ghost" id="addr">Add installment tag with former price</button><button class="ghost" id="adds">Add straight monthly tag</button><button class="ghost" id="adda">Add aircon tag</button><button class="ghost" id="addc">Add cash-only tag</button><button class="ghost" id="addt">Add TCL multi-price tag</button></div>
   <div class="hint" id="status" role="status"></div>
   <details class="card fonts" id="fontpanel" open><summary>Fonts</summary>
    <p class="hint">Choose a font for each kind of text. "Original" keeps the fonts from your sample files. A font marked "not on this computer" will print in a stand-in until you install it.</p>
@@ -165,6 +168,10 @@ function tagHTML(t){
  <div class="row"><span>SRP</span><span>: P ${money(t.srp)}</span></div>
  <div class="row"><span>Down</span><span>: P ${money(t.down)}</span></div>
  <div class="row"><span>${esc(t.months)} Months</span><span>: P ${money(t.monthly)}</span></div></div></div>`;
+ if(t.type==="unit")return `<div class="tag c u">${head}
+ <div class="md"><div class="m">${esc(t.model)}</div><div class="s">${esc(t.sub)}</div>${String(t.serial||"").trim()?`<div class="s2">${esc(t.serial)}</div>`:""}${String(t.note||"").trim()?`<div class="s2 nt">${esc(t.note)}</div>`:""}</div>
+ <div class="pr"><div class="cl">DISCOUNTED PRICE:</div><div class="cv">P${money(t.disc)}</div>${regLine()}
+ <div class="row"><span>SRP</span><span>: P ${money(t.srp)}</span></div></div></div>`;
  if(t.type==="cash"){
   const cb=!t.brand?"":t.brand==="Custom logo"?(t.custom||"-"):t.brand==="None"?"-":(LOGO[t.brand]||"");
   const hc=`<div class="hd"><img class="d" src="${LOGO.desmark}" alt="Desmark Home Appliances"><div class="bw">${cb?(cb.startsWith("data:")?`<img class="b" src="${cb}" alt="${esc(t.brand)}">`:""):`<span class="bt">${esc(t.brandText||"ASAHI")}</span>`}</div></div>`;
@@ -254,8 +261,9 @@ function fit(){const w=$("#stage").clientWidth||1100;const z=Math.min(1,Math.max
 addEventListener("resize",fit);
 const F_STD=[["model","Model","full"],["sub","Subtitle","full"],["cash","Cash price"],["srp","SRP"],["down","Down payment"],["monthly","Monthly"],["months","Months"]];
 const F_STR=[["model","Model","full"],["sub","Subtitle","full"],["reg","Former SRP (crossed out, optional)","full"],["down","Down payment"],["months","Months"],["monthly","Monthly","full"]];
+const F_UNIT=[["model","Model","full"],["sub","Subtitle (optional)","full"],["serial","Description","full"],["note","Note line (e.g. less 400 on discounted cash price and SRP)","full"],["disc","Discounted price"],["reg","Former SRP (crossed out, optional)"],["srp","SRP"]];
 const F_REG=[["model","Model","full"],["sub","Subtitle","full"],["cash","Cash price"],["reg","Former SRP (crossed out)"],["srp","SRP"],["down","Down payment"],["monthly","Monthly"],["months","Months"]];
-const TYPES=[["std","Installment (0% interest)"],["reg","Installment with former price"],["straight","Straight monthly"],["aircon","Aircon (model table)"],["cash","Cash only (all brands)"],["tclm","TCL aircon (two price groups)"]];
+const TYPES=[["std","Installment (0% interest)"],["unit","Installment with description and note"],["reg","Installment with former price"],["straight","Straight monthly"],["aircon","Aircon (model table)"],["cash","Cash only (all brands)"],["tclm","TCL aircon (two price groups)"]];
 const F_CASH=[["brandText","Brand name (Asahi only)","full"],["model","Model","full"],["sub","Subtitle","full"],["cash","Cash price"],["reg","Former SRP (crossed out, optional)"]];
 const F_AIR=[["title","Title","full"],["sub","Subtitle","full"],["months","Months"]];
 const RC=[["model","Model"],["hp","HP"],["cash","Cash"],["srp","SRP"],["dp","D/P"],["monthly","Mo."]];
@@ -269,7 +277,7 @@ function list(){
  $("#list").innerHTML=tags.map((t,i)=>`<div class="card"><div class="top"><span>Tag ${i+1}</span><div><button class="ghost" data-dup="${i}">Duplicate</button><button class="ghost" data-del="${i}">Delete</button></div></div>
  <div class="grid"><label class="full">Tag type<select data-i="${i}" data-k="type">${TYPES.map(([v,l])=>`<option value="${v}"${(t.type||"std")===v?" selected":""}>${l}</option>`).join("")}</select></label>${t.type==="cash"?`<label class="full">Brand<select data-i="${i}" data-k="brand"><option value=""${!t.brand?" selected":""}>Asahi (text)</option>${BRANDS.filter(b=>b!=="None").map(b=>`<option${b===t.brand?" selected":""}>${b}</option>`).join("")}</select></label>`:`<label class="full">Brand logo<select data-i="${i}" data-k="brand">${BRANDS.map(b=>`<option${b===t.brand?" selected":""}>${b}</option>`).join("")}</select></label>`}
  ${t.brand==="Custom logo"?`<label class="full">Logo image<input type="file" accept="image/*" data-i="${i}" data-file="1" id="f${i}"></label>`:""}
- ${(t.type==="reg"?F_REG:t.type==="cash"?F_CASH:t.type==="tclm"?F_TCL:t.type==="aircon"?F_AIR:t.type==="straight"?F_STR:F_STD).map(([k,l,c])=>`<label class="${c||""}">${l}<input id="${k}${i}" data-i="${i}" data-k="${k}" value="${esc(t[k])}"></label>`).join("")}</div>${t.type==="aircon"?rowsEditor(t,i):t.type==="tclm"?`<div class="hint"><b>Top group</b></div>${rowsEditor(t,i,"g1")}<div class="hint"><b>Second group</b></div>${rowsEditor(t,i,"g2")}`:""}</div>`).join("");
+ ${(t.type==="unit"?F_UNIT:t.type==="reg"?F_REG:t.type==="cash"?F_CASH:t.type==="tclm"?F_TCL:t.type==="aircon"?F_AIR:t.type==="straight"?F_STR:F_STD).map(([k,l,c])=>`<label class="${c||""}">${l}<input id="${k}${i}" data-i="${i}" data-k="${k}" value="${esc(t[k])}"></label>`).join("")}</div>${t.type==="aircon"?rowsEditor(t,i):t.type==="tclm"?`<div class="hint"><b>Top group</b></div>${rowsEditor(t,i,"g1")}<div class="hint"><b>Second group</b></div>${rowsEditor(t,i,"g2")}`:""}</div>`).join("");
 }
 $("#list").addEventListener("input",e=>{const el=e.target;if(el.dataset.k&&el.tagName==="INPUT"){const T=tags[el.dataset.i];if(el.dataset.gm)T[el.dataset.g].months=el.value;else if(el.dataset.r!==undefined)(el.dataset.g?T[el.dataset.g]:T).rows[el.dataset.r][el.dataset.k]=el.value;else T[el.dataset.k]=el.value;render()}});
 $("#list").addEventListener("change",e=>{const el=e.target;
@@ -287,6 +295,7 @@ $("#addt").onclick=()=>{tags.push({type:"tclm",brand:"TCL",title:"WINDOW TYPE AI
 $("#addr").onclick=()=>{tags.push({type:"reg",brand:"Samsung",model:"",sub:"",cash:"",reg:"",srp:"",down:"",months:"18",monthly:"",custom:""});list();render()};
 $("#addc").onclick=()=>{tags.push({type:"cash",brand:"",brandText:"ASAHI",model:"",sub:"",cash:"",custom:""});list();render()};
 $("#adds").onclick=()=>{tags.push({type:"straight",brand:"Panasonic",model:"",sub:"",cash:"",srp:"",down:"",months:"11",monthly:"",custom:""});list();render()};
+$("#addu").onclick=()=>{tags.push({type:"unit",brand:"Sharp",model:"",sub:"",serial:"",note:"less 400 on discounted cash price and SRP",cash:"",reg:"",disc:"",srp:"",custom:""});list();render()};
 $("#add").onclick=()=>{tags.push({type:"std",brand:"TCL",model:"",sub:"",cash:"",srp:"",down:"",months:"18",monthly:"",custom:""});list();render()};
 $("#print").onclick=()=>window.print();
 /* ---- PDF download: no external libraries ---- */
